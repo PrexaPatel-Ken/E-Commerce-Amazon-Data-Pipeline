@@ -39,3 +39,17 @@ Branch mapping (standing rule): `develop`=DEV, `uat`=UAT, `main`=PROD.
 * Promotions are not linked to orders -> fact promotion_key = unknown member (-1).
 * `source_shipments_events` is empty by design in all envs; CDC (`source_shipment_cdc_events`) is the shipment source of truth.
 * Refund amounts are derived from `Refunded` transactions.
+
+
+## Phase 3 — Bronze (DEV) — COMPLETE (2026-12-29)
+
+* 12 Bronze tables in `ecommerce_dev.bronze`: bronze_stream_{orders,transactions,clickstream,shipments_events},
+  bronze_cdc_shipments, bronze_api_{products,customers}, bronze_batch_{vendor_catalog,inventory,vendor_offers,coupons,vendors},
+  bronze_ingestion_control; audit log in `ecommerce_dev.audit.ingestion_run_log`.
+* Streaming = true Delta-to-Delta Structured Streaming, availableNow trigger, per-source checkpoints
+  under /Volumes/ecommerce_dev/bronze/checkpoints (serverless-compatible).
+* Validated in DEV: completeness (source ⊆ bronze, 12/12 tables, 0 missing),
+  streaming restart idempotency (re-run +0 duplicates), CDC watermark idempotency (re-read 0 rows),
+  sources untouched (read-only).
+* Note: first run of CTAS-created tables reports load via rows_read; rows_merged metric
+  corrected in committed notebooks (before-count taken pre-CTAS).
