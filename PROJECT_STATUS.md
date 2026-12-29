@@ -76,3 +76,39 @@ Branch mapping (standing rule): `develop`=DEV, `uat`=UAT, `main`=PROD.
   isolation); reprocess run against unchanged masters re-evaluated 5,885 PENDING rows ->
   0 REPROCESSED / 5,885 STILL_PENDING, all logged in reprocessing_history.
 * Gate idempotency proven: full re-run of a table added 0 quarantine rows.
+
+---
+
+## Phase 5 — Silver Galaxy Schema (DONE, DEV validated 2026-12-29)
+
+**Notebooks:** `notebooks/silver/04_silver_dimensions.py`, `notebooks/silver/05_silver_facts.py`
+(config via `%run ../bronze/00_config` → `environments/<env>.yml`; DQ framework from `src/quality/dq_framework.py`).
+
+### Dimensions (`ecommerce_dev.silver`)
+| Table | Type | Grain | Rows (DEV) |
+|---|---|---|---|
+| dim_date | static | calendar day | 1,461 (2025–2028) |
+| dim_customer | SCD2 | customer version | 4,986 (master ∪ API-fill, unknown member) |
+| dim_product | SCD2 | product version | 995 (master ∪ API-fill, unknown member) |
+| dim_vendor | SCD1 | vendor | 192 |
+| dim_promotion | SCD1 | promotion | 2,581 (coupons 715 ∪ vendor offers 1,865) |
+| dim_channel | static | channel | 1 (unknown member only — documented constraint: wishlist-only clickstream, no sessions/channels in source) |
+
+Surrogate keys `xxhash64`; **-1 = unknown member** present exactly once per dimension; every load is
+MERGE-based, DQ-gated (`apply_dq`) and idempotent. SCD2 integrity: exactly one current row per business key.
+
+### Facts (`ecommerce_dev.silver`)
+| Table | Grain | Rows (DEV) | Notes |
+|---|---|---|---|
+| fact_order | order | 49,850 | aggregated from valid item events; discount/tax/shipping = 0 (not in source) |
+| fact_order_item | order event | 94,115 | unit_price = order_amount/quantity |
+| fact_payment | transaction | 48,025 | refund_amount derived from REFUNDED payments |
+| fact_clickstream | wishlist event | 48,013 | session_id 'N/A' (no sessions in source) |
+| fact_shipment | shipment | 19,455 | CDC replay (highest event_sequence wins); 'D' → DELETED tombstones (1,894); enriched from master snapshot |
+
+Dimension keys resolve **point-in-time** against SCD2 dims (backdated → earliest version; unresolvable → -1;
+unknown-member rates all <1%). Validated: business-key uniqueness (0 duplicates),
+cross-fact consistency SUM(line_total)=SUM(gross)=282,907,851.09, idempotent re-runs (growth=0).
+
+**Documented constraints:** no channel dimension in source (facts use channel_key=-1 → dim_channel unknown
+member); promotions not linked to orders (promotion_key=-1); discount/tax/shipping not in order source.
