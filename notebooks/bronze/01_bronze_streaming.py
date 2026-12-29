@@ -10,7 +10,7 @@
 # COMMAND ----------
 
 # DBTITLE 1,Configuration (shared loader)
-%run ./00_config
+# MAGIC %run ./00_config
 
 # COMMAND ----------
 
@@ -67,10 +67,10 @@ def upsert_control(source_table, watermark, rows_merged):
     """)
 
 def _table_exists(fqn: str) -> bool:
-    try:
-        spark.table(fqn); return True
-    except Exception:
-        return False
+    # Eager existence check: on Spark Connect (serverless), spark.table() is LAZY and
+    # does NOT raise for a missing table, so a try/except around it always returns
+    # True. catalog.tableExists resolves eagerly and returns the correct result.
+    return spark.catalog.tableExists(fqn)
 
 def run_streaming(src_table: str, target_table: str) -> dict:
     target_fqn = f"{BRONZE_SCHEMA}.{target_table}"
