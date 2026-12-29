@@ -56,8 +56,10 @@ def test_run_targets_exist():
     for p in NOTEBOOKS:
         for line in p.read_text().splitlines():
             stripped = line.strip()
-            if stripped.startswith("%run"):
-                target = stripped.split(maxsplit=1)[1].strip()
+            # %run appears as a plain line in hand-written .py sources and as
+            # "# MAGIC %run ..." in notebook-synced source format — count both.
+            if stripped.startswith("%run") or stripped.startswith("# MAGIC %run"):
+                target = stripped.split("%run", 1)[1].strip()
                 resolved = (p.parent / target).resolve()
                 assert resolved.with_name(resolved.name + ".py").exists() or resolved.exists(), f"{p}: %run target missing: {target}"
                 checked += 1

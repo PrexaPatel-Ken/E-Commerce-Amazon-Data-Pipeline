@@ -15,7 +15,7 @@ Branch mapping (standing rule): `develop`=DEV, `uat`=UAT, `main`=PROD.
 | 6 | Gold KPIs | DONE (2026-12-29) | 6 PS-03 KPI views + 5 Customer-360 views + mart_executive_summary; cross-checks passed |
 | 7 | Governance + AI analytics | DONE (2026-12-29) | tag.* TBLPROPERTIES classification (44 objects), comments, ownership, lineage verified; AI/BI executive dashboard (2 pages, 11 data widgets, all verified). UC SET TAGS silently non-persistent on Free Edition — documented |
 | 8 | GitHub CI/CD | DONE (2026-12-29) | CI offline quality gate + real unit tests; deploy workflows wired (repo sync + run-now + poll); DEV full-refresh job; PAT-secret one-time setup documented (.github/DEPLOYMENT.md) — workflows skip gracefully until secrets/vars are set |
-| 9 | Validation (3 envs) | PENDING | |
+| 9 | Validation (3 envs) | IN PROGRESS | DEV full-run validation DONE (7/7 tasks SUCCESS, incl. repeatable governance); UAT/PROD promotion pending uat branch creation on GitHub |
 
 ## Key decisions (user-approved)
 1. New dedicated repo `E-Commerce-Amazon-Data-Pipeline` (validated code migrated from `E-Commerce-Amazon` as the starting point).
@@ -192,4 +192,24 @@ is documented step-by-step in `.github/DEPLOYMENT.md`. Until configured, the dep
 gracefully with an explanatory notice and the pipeline runs manually from the Jobs UI.
 
 Validation: unit-test logic executed against the actual repo (all checks pass); full DEV pipeline
-job run triggered end-to-end as the Phase 8 acceptance run (see Phase 9).
+job run triggered end-to-end as the Phase 8 acceptance run — see Phase 9.
+
+---
+
+## Phase 9 — Validation & Promotion (DEV DONE 2026-12-29; UAT/PROD PENDING)
+
+**DEV full-run validation — COMPLETE.** `ecommerce-dev-full-refresh` job run 189741889908781:
+all 7 tasks SUCCESS (Bronze streaming → CDC/API/batch → DQ gate → Silver dimensions → Silver facts →
+Gold analytics → Governance), executing the committed repo code end-to-end through the job the
+deploy workflows trigger. Governance task re-applied and re-verified classification on all objects
+(hard asserts on tag.layer/tag.environment/tag.domain/tag.pii via SHOW TBLPROPERTIES) — spot-checked
+independently (dim_customer, mart_executive_summary).
+Fix applied during acceptance: 07_governance was restructured into proper notebook cells
+(`%run` in its own run-language cell, matching notebooks 01–06) — a single-cell file with `%run`
+mid-cell silently fails with `CFG not defined` in job context.
+
+**UAT/PROD promotion — PENDING user action:** create the `uat` branch from `main` on GitHub
+(branch dropdown → New branch), then: sync Git folder to uat, merge develop → uat, run the pipeline
+with `environment=uat` against ecommerce_uat (Phase 9 promotion; same job pattern with UAT_JOB_ID),
+and similarly main → PROD. The Deploy UAT / Deploy PROD workflows are already wired for this
+(see `.github/DEPLOYMENT.md`).

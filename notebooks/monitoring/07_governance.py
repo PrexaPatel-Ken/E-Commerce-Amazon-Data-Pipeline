@@ -1,4 +1,5 @@
 # Databricks notebook source
+# DBTITLE 1,PS-03 Phase 7 — Data Governance (repeatable per environment)
 # -*- coding: utf-8 -*-
 """
 PS-03 Phase 7 — Data Governance (repeatable per environment)
@@ -19,8 +20,14 @@ Documented platform limitation (Databricks Free Edition):
 Idempotent: re-running overwrites the same property values and adds 0 rows.
 """
 
-%run ../bronze/00_config
+# COMMAND ----------
 
+# DBTITLE 1,Configuration (shared loader)
+# MAGIC %run ../bronze/00_config
+
+# COMMAND ----------
+
+# DBTITLE 1,Apply + verify governance metadata
 # ---------------------------------------------------------------------------
 # Governance classification maps
 # ---------------------------------------------------------------------------
