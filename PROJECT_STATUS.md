@@ -112,3 +112,29 @@ cross-fact consistency SUM(line_total)=SUM(gross)=282,907,851.09, idempotent re-
 
 **Documented constraints:** no channel dimension in source (facts use channel_key=-1 → dim_channel unknown
 member); promotions not linked to orders (promotion_key=-1); discount/tax/shipping not in order source.
+
+---
+
+## Phase 6 — Gold Analytics Layer (DONE, DEV validated 2026-12-29)
+
+**Notebook:** `notebooks/gold/06_gold_analytics.py` — Gold reads **exclusively from Silver**.
+
+### PS-03 daily KPI views (`ecommerce_dev.gold`)
+| View | Grain | Rows (DEV) | Definition |
+|---|---|---|---|
+| vw_conversion_rate_daily | day | 365 | wishlist-ADD customers who also ordered / wishlist-ADD customers (documented: no cart events in source) |
+| vw_cart_abandonment_daily | day | 365 | 1 − conversion (same approximation) |
+| vw_average_order_value | day | 387 | Σ gross / orders from fact_order |
+| vw_customer_lifetime_value | customer | 4,984 | historical_clv (recognized revenue) + predicted_clv_annualized (annualized run-rate proxy, documented; ML prediction later phase) |
+| vw_customer_churn_propensity | customer | 4,984 | rule-based heuristic score 0.1–0.9 from inactivity vs personal avg order gap (documented; ML later) |
+| gold_customer_kpi_daily | customer-day | 48,533 | daily orders/revenue/wishlist + running cumulative_clv |
+
+### Customer-360 views + mart
+gold_sales_performance (49,850), gold_customer_360 (4,985), gold_product_performance (994),
+gold_customer_behavior (4,985), gold_payment_analytics (48,025);
+mart_executive_summary (1-row KPI snapshot incl. quarantine_pending_rows; idempotent rebuild).
+
+DEV executive snapshot: gross 281.97M / recognized 240.09M / 49,683 orders / AOV 5,675.41 /
+refund_rate 2.41% / wishlist conversion 100% (synthetic data: every wishlist customer orders).
+Validated: recognized_revenue equals independent fact_order computation; mart totals match views;
+cumulative_clv == historical_clv for every customer; mart rebuild idempotent.
