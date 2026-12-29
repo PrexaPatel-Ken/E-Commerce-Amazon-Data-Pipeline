@@ -1,0 +1,75 @@
+# ==============================================================
+# PS-03 E-commerce Customer 360 & Personalization Engine
+# Environment: PROD - single source of truth for ALL
+# environment-specific values. Transformations NEVER hardcode these.
+# ==============================================================
+environment: prod
+env_suffix: _prod
+
+workspace:
+  host: https://dbc-f7b67507-c9e6.cloud.databricks.com
+  model: single-workspace-schema-suffix   # Free Edition: one workspace; envs isolated by catalog
+
+source:
+  catalog: workspace
+  schema: ecommerce_source_prod
+  audit_schema: ecommerce_audit_prod
+  # READ-ONLY: the pipeline never modifies source objects.
+  tables:
+    streaming:
+      - source_orders_events
+      - source_transactions_events
+      - source_wishlist_events        # clickstream source (wishlist add/remove events)
+      - source_shipments_events
+    cdc: source_shipment_cdc_events
+    api:
+      - source_products_api
+      - source_customers_api
+    batch:
+      - source_vendor_catalog
+      - source_inventory
+      - source_vendor_offers
+      - source_coupons
+      - source_vendors
+    reference:
+      - ref_customers
+      - ref_products
+      - ref_vendors
+
+target:
+  catalog: ecommerce_prod
+  schemas:
+    bronze: bronze
+    silver: silver
+    gold: gold
+    quarantine: quarantine
+    audit: audit
+    ml: ml
+
+storage:
+  # UC-managed storage only (Free Edition: no external storage credentials/locations)
+  checkpoint_root: /Volumes/ecommerce_prod/bronze/checkpoints
+
+processing:
+  streaming:
+    trigger: availableNow          # serverless compute does not support processingTime triggers
+    watermark_column: ingestion_timestamp
+    idempotency_key_columns: [_event_id, _batch_id, _ingested_at]
+  cdc:
+    sequence_column: event_sequence
+    operation_column: operation
+    operations: [I, U, D]
+  batch:
+    duplicate_detection: business_key
+  quality:
+    max_source_age_days: 7
+    quarantine_statuses: [PENDING, REPROCESSED, REJECTED]
+
+job:
+  parameters:
+    environment: prod
+  retries: 2
+  retry_delay_seconds: 30
+  requires_approval: true
+
+profile: large    # PROD 100% data profile. Promotion from uat branch only, after approval.

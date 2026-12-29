@@ -1,0 +1,1 @@
+"""API, batch and CDC ingestion into Bronze (config-driven, idempotent)."""

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Databricks / pipeline state
+.checkpoints/
+_scratch/
+*.delta/
+
+# Secrets - never commit
+.env
+*.secret
+*token*.json
+
+# OS
+.DS_Store

@@ -1,0 +1,1 @@
+"""Streaming ingestion (Delta availableNow replay) with checkpoints and watermark handling."""

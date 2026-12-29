@@ -1,0 +1,16 @@
+name: Deploy UAT
+on:
+  push:
+    branches: [uat]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: uat
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deployment gate (Phase 8 pending)
+        run: |
+          echo "Automated workspace deployment is not enabled yet (Phase 8)."
+          echo "Free Edition has no service principals; deployment uses DATABRICKS_HOST/DATABRICKS_TOKEN secrets once configured."
+          echo "Until then: follow the documented manual deployment procedure (PROJECT_STATUS.md)."

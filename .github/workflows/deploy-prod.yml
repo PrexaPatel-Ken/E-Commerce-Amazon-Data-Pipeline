@@ -1,0 +1,15 @@
+name: Deploy PROD
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: prod   # requires manual approval + required reviewers
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deployment gate (Phase 8 pending; PROD requires approval)
+        run: |
+          echo "PROD deployment requires GitHub Environment 'prod' with required reviewers."
+          echo "Automated deployment is not enabled yet (Phase 8)."

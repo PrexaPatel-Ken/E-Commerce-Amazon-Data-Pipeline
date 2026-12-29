@@ -1,0 +1,4 @@
+# CI / local-test dependencies (the workspace provides PySpark)
+ruff==0.17.8
+pytest==8.3.4
+PyYAML==6.0.2

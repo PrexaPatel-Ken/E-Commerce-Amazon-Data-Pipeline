@@ -1,0 +1,31 @@
+name: CI
+on:
+  push:
+    branches: [main, develop, uat, "feature/**", "hotfix/**", "release/**"]
+  pull_request:
+    branches: [main, develop, uat]
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Ruff lint
+        run: ruff check .
+      - name: Python syntax gate
+        run: python -m compileall -q src
+      - name: YAML validation
+        run: |
+          python - <<'PY'
+          import glob, yaml
+          files = glob.glob('environments/*.yml') + glob.glob('.github/workflows/*.yml')
+          for f in files:
+              yaml.safe_load(open(f))
+          print(f"validated {len(files)} YAML files")
+          PY
+      - name: Unit tests (exit 5 = no tests yet, allowed)
+        run: pytest tests/unit -q --no-header || [ $? -eq 5 ]
