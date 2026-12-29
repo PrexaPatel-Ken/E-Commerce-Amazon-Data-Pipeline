@@ -53,3 +53,26 @@ Branch mapping (standing rule): `develop`=DEV, `uat`=UAT, `main`=PROD.
   sources untouched (read-only).
 * Note: first run of CTAS-created tables reports load via rows_read; rows_merged metric
   corrected in committed notebooks (before-count taken pre-CTAS).
+
+
+## Phase 4 — DQ Gate & Quarantine (DEV) — COMPLETE (2026-12-29)
+
+* `src/quality/dq_framework.py` ported and adapted (15 rulesets, new Bronze names) from the
+  validated prior project; run via `notebooks/quality/03_dq_quarantine_gate.py`.
+* Quarantine layer per PS-03: `quarantine.bad_records` (original JSON payload, first failed
+  rule in priority order mandatory->dedupe->domain->range->FK->business, status PENDING),
+  `quarantine.quality_rule_results` (per-run per-table per-rule failure counts, new),
+  `quarantine.reprocessing_history` (every reprocess action, new),
+  `audit.dq_run_summary` (run-level evaluated/valid/quarantined/pending).
+* Added 3 master Bronze tables required by SCD2 dims / FK checks / CDC snapshot joins:
+  bronze_master_customers (5,100), bronze_master_products (1,020), bronze_master_shipments (51,000) —
+  full-fidelity watermark incremental ingestion, 0 missing vs source.
+* Gate results (DEV): 317,033 rows evaluated / 297,788 valid (93.9%) / 19,245 quarantined —
+  every injected discrepancy category caught: mandatory-null (customer_id across orders/
+  transactions/clickstream), duplicate business keys (6,808), sentinel product FK violations
+  (1,704), invalid payment methods (476), range violations (999), non-positive order amounts
+  (954), negative transaction amounts (472), domain typos, out-of-order CDC duplicate changes.
+* Reprocessing lifecycle proven: duplicate-key failures excluded (would trivially pass in
+  isolation); reprocess run against unchanged masters re-evaluated 5,885 PENDING rows ->
+  0 REPROCESSED / 5,885 STILL_PENDING, all logged in reprocessing_history.
+* Gate idempotency proven: full re-run of a table added 0 quarantine rows.
