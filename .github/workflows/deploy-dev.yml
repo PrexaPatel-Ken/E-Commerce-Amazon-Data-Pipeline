@@ -1,4 +1,10 @@
 name: Deploy DEV
+
+# PS-03 branch mapping: develop = DEV. Every push that passes CI (ci.yml)
+# deploys to DEV: sync the workspace Git folder to the branch, then trigger
+# the DEV full-refresh job (Bronze -> DQ -> Silver -> Gold -> Governance) and
+# wait for it. Requires one-time setup in .github/DEPLOYMENT.md; without the
+# secrets/variables the workflow skips gracefully with an explanatory notice.
 on:
   push:
     branches: [develop]
@@ -9,8 +15,58 @@ jobs:
     environment: dev
     steps:
       - uses: actions/checkout@v4
-      - name: Deployment gate (Phase 8 pending)
+      - name: Check deploy prerequisites
+        id: gate
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          REPO_ID: ${{ vars.DATABRICKS_REPO_ID }}
+          JOB_ID: ${{ vars.DEV_JOB_ID }}
         run: |
-          echo "Automated workspace deployment is not enabled yet (Phase 8)."
-          echo "Free Edition has no service principals; deployment uses DATABRICKS_HOST/DATABRICKS_TOKEN secrets once configured."
-          echo "Until then: follow the documented manual deployment procedure (PROJECT_STATUS.md)."
+          missing=0
+          [ -z "$DATABRICKS_HOST" ] && { echo "::warning::secret DATABRICKS_HOST missing"; missing=1; }
+          [ -z "$DATABRICKS_TOKEN" ] && { echo "::warning::secret DATABRICKS_TOKEN missing"; missing=1; }
+          [ -z "$REPO_ID" ] && { echo "::warning::variable DATABRICKS_REPO_ID missing"; missing=1; }
+          [ -z "$JOB_ID" ] && { echo "::warning::variable DEV_JOB_ID missing"; missing=1; }
+          if [ "$missing" -ne 0 ]; then
+            echo "::notice::Automated DEV deploy skipped — one-time setup: .github/DEPLOYMENT.md"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy to DEV (sync Git folder + run full pipeline)
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          REPO_ID: ${{ vars.DATABRICKS_REPO_ID }}
+          JOB_ID: ${{ vars.DEV_JOB_ID }}
+        run: |
+          set -euo pipefail
+          HOST="${DATABRICKS_HOST#https://}"; HOST="${HOST%/}"
+          api() { # api METHOD PATH [JSON_BODY]
+            local method="$1" path="$2" data="${3:-}"
+            if [ -n "$data" ]; then
+              curl -sS --fail-with-body -X "$method" "https://$HOST$path" \
+                -H "Authorization: Bearer $DATABRICKS_TOKEN" -H "Content-Type: application/json" -d "$data"
+            else
+              curl -sS --fail-with-body -X "$method" "https://$HOST$path" \
+                -H "Authorization: Bearer $DATABRICKS_TOKEN" -H "Content-Type: application/json"
+            fi
+          }
+          echo "Syncing Git folder $REPO_ID to branch develop..."
+          api PATCH "/api/2.0/repos/$REPO_ID" '{"branch":"develop"}' > /dev/null
+          echo "Triggering DEV full-refresh job $JOB_ID..."
+          RUN_ID=$(api POST "/api/2.2/jobs/run-now" \
+            "{\"job_id\": $JOB_ID, \"idempotency_token\": \"gha-dev-${GITHUB_SHA}\"}" \
+            | jq -r '.run_id')
+          echo "DEV pipeline run: https://$HOST/#job/$JOB_ID/run/$RUN_ID"
+          for i in $(seq 1 120); do
+            STATE=$(api GET "/api/2.2/jobs/runs/get?run_id=$RUN_ID" | jq -r '.state.life_cycle_state')
+            echo "poll $i: life_cycle_state=$STATE"
+            case "$STATE" in TERMINATED|SKIPPED|INTERNAL_ERROR) break ;; esac
+            sleep 60
+          done
+          RESULT=$(api GET "/api/2.2/jobs/runs/get?run_id=$RUN_ID" | jq -r '.state.result_state')
+          echo "result_state=$RESULT"
+          test "$RESULT" = "SUCCESS"

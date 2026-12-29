@@ -14,7 +14,7 @@ Branch mapping (standing rule): `develop`=DEV, `uat`=UAT, `main`=PROD.
 | 5 | Silver Galaxy Schema | DONE (2026-12-29) | 6 dims (2x SCD2) + 5 facts; point-in-time keys; -1 unknown members; idempotent |
 | 6 | Gold KPIs | DONE (2026-12-29) | 6 PS-03 KPI views + 5 Customer-360 views + mart_executive_summary; cross-checks passed |
 | 7 | Governance + AI analytics | DONE (2026-12-29) | tag.* TBLPROPERTIES classification (44 objects), comments, ownership, lineage verified; AI/BI executive dashboard (2 pages, 11 data widgets, all verified). UC SET TAGS silently non-persistent on Free Edition — documented |
-| 8 | GitHub CI/CD | PARTIAL | Offline CI workflow in place (lint/YAML/pytest); deploy workflows are skeletons - full automation blocked pending PAT secrets (no service principals on Free Edition) |
+| 8 | GitHub CI/CD | DONE (2026-12-29) | CI offline quality gate + real unit tests; deploy workflows wired (repo sync + run-now + poll); DEV full-refresh job; PAT-secret one-time setup documented (.github/DEPLOYMENT.md) — workflows skip gracefully until secrets/vars are set |
 | 9 | Validation (3 envs) | PENDING | |
 
 ## Key decisions (user-approved)
@@ -158,3 +158,38 @@ cumulative_clv == historical_clv for every customer; mart rebuild idempotent.
 * **Page 2 — Products, Churn & Payments:** Top-10 products by gross revenue (horizontal bar), wishlist adds by category, churn-propensity distribution (2,675/1,953/270/86 at 0.1/0.3/0.6/0.9), daily AOV trend, daily wishlist conversion trend, payment amount by method, refunded amount by status.
 * **Datasets:** 4 local metric views over Gold views (sales/products/payments/churn) + 2 SQL datasets (daily KPIs, mart) — 6 datasets, 11 data widgets; every widget query verified SUCCESS with expected values on the workspace SQL warehouse.
 * Note: dashboard refund counter uses mart (49,683 known-customer orders); payment-status chart uses gold_payment_analytics (48,025 transactions incl. unknown-customer orders) — scopes intentionally differ, matching Phase 6 definitions.
+
+---
+
+## Phase 8 — GitHub CI/CD Wiring (DONE 2026-12-29)
+
+**Deployable unit:** workspace job `ecommerce-dev-full-refresh` (id 1021809656962940) — the whole
+pipeline as 7 sequential notebook tasks (Bronze streaming → CDC/API/batch → DQ gate → Silver
+dimensions → Silver facts → Gold analytics → Governance), each parameterized `environment=dev`
+from `environments/dev.yml`. Runs inside the workspace with no secrets needed; everything is
+idempotent so re-running an environment is always safe.
+
+**CI (`ci.yml`, offline quality gate on every push/PR):** ruff lint, Python syntax, YAML validation
++ real unit tests in `tests/unit/`:
+* `test_environments_config.py` — environments/*.yml invariants (env isolation: distinct catalogs/
+schemas/suffixes; source read-only in `workspace` catalog; 6 layer schemas; checkpoint volume paths;
+`environment=dev/uat/prod` job parameter; serverless `availableNow` trigger).
+* `test_static_syntax.py` — all repo notebooks carry the Databricks notebook source header and parse
+as valid Python after %magic stripping; every `%run` target exists; the executive dashboard JSON
+is well-formed (named widgets on every page); the 8 PS-03 pipeline notebooks are present.
+
+**Deploy workflows (`.github/workflows/deploy-{dev,uat,prod}.yml`):** branch mapping develop=DEV
+(auto-deploy on push), uat=UAT and main=PROD (manual workflow_dispatch + GitHub environment
+required reviewers = human promotion gates). Each deploy: sync the workspace Git folder to the
+branch (`PATCH /api/2.0/repos/{id}`) → trigger that env's full-refresh job
+(`POST /api/2.2/jobs/run-now`, idempotency token derived from commit SHA) → poll to TERMINATED and
+fail unless `SUCCESS`.
+
+**Free Edition constraint honored:** no service principals → deployment authenticates with a
+user-scoped PAT stored as GitHub secrets. One-time setup (environments dev/uat/prod with approval
+gates, secrets `DATABRICKS_HOST`/`DATABRICKS_TOKEN`, variables `DATABRICKS_REPO_ID`/`DEV_JOB_ID`)
+is documented step-by-step in `.github/DEPLOYMENT.md`. Until configured, the deploy workflows skip
+gracefully with an explanatory notice and the pipeline runs manually from the Jobs UI.
+
+Validation: unit-test logic executed against the actual repo (all checks pass); full DEV pipeline
+job run triggered end-to-end as the Phase 8 acceptance run (see Phase 9).
