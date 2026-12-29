@@ -1,0 +1,1085 @@
+{
+  "datasets": [
+    {
+      "name": "sales",
+      "displayName": "Sales Performance",
+      "config": {
+        "version": "1.1",
+        "source": "ecommerce_dev.gold.gold_sales_performance",
+        "dimensions": [
+          {
+            "name": "Order Date",
+            "expr": "order_date"
+          },
+          {
+            "name": "Customer Type",
+            "expr": "customer_type"
+          },
+          {
+            "name": "City",
+            "expr": "city"
+          },
+          {
+            "name": "State",
+            "expr": "state"
+          },
+          {
+            "name": "Country",
+            "expr": "country"
+          },
+          {
+            "name": "Order Status",
+            "expr": "order_status"
+          }
+        ],
+        "measures": [
+          {
+            "name": "Orders",
+            "expr": "COUNT(*)"
+          },
+          {
+            "name": "Gross Revenue",
+            "expr": "SUM(gross_amount)",
+            "format": {
+              "type": "currency",
+              "currencyCode": "USD",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            }
+          },
+          {
+            "name": "Recognized Revenue",
+            "expr": "SUM(recognized_revenue)",
+            "format": {
+              "type": "currency",
+              "currencyCode": "USD",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            }
+          },
+          {
+            "name": "Avg Order Value",
+            "expr": "MEASURE(`Gross Revenue`) / MEASURE(`Orders`)",
+            "format": {
+              "type": "currency",
+              "currencyCode": "USD",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "products",
+      "displayName": "Product Performance",
+      "config": {
+        "version": "1.1",
+        "source": "ecommerce_dev.gold.gold_product_performance",
+        "dimensions": [
+          {
+            "name": "Product",
+            "expr": "product_name"
+          },
+          {
+            "name": "Category",
+            "expr": "category"
+          },
+          {
+            "name": "Brand",
+            "expr": "brand"
+          }
+        ],
+        "measures": [
+          {
+            "name": "Units Sold",
+            "expr": "SUM(quantity_sold)"
+          },
+          {
+            "name": "Gross Revenue",
+            "expr": "SUM(gross_revenue)",
+            "format": {
+              "type": "currency",
+              "currencyCode": "USD",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            }
+          },
+          {
+            "name": "Order Count",
+            "expr": "SUM(order_count)"
+          },
+          {
+            "name": "Wishlist Adds",
+            "expr": "SUM(wishlist_adds)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "payments",
+      "displayName": "Payment Analytics",
+      "config": {
+        "version": "1.1",
+        "source": "ecommerce_dev.gold.gold_payment_analytics",
+        "dimensions": [
+          {
+            "name": "Payment Method",
+            "expr": "payment_method"
+          },
+          {
+            "name": "Payment Status",
+            "expr": "payment_status"
+          },
+          {
+            "name": "Payment Date",
+            "expr": "payment_date"
+          }
+        ],
+        "measures": [
+          {
+            "name": "Payments",
+            "expr": "COUNT(*)"
+          },
+          {
+            "name": "Amount",
+            "expr": "SUM(transaction_amount)",
+            "format": {
+              "type": "currency",
+              "currencyCode": "USD",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            }
+          },
+          {
+            "name": "Refunded",
+            "expr": "SUM(refund_amount)",
+            "format": {
+              "type": "currency",
+              "currencyCode": "USD",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "churn",
+      "displayName": "Customer Churn Propensity",
+      "config": {
+        "version": "1.1",
+        "source": "ecommerce_dev.gold.vw_customer_churn_propensity",
+        "dimensions": [
+          {
+            "name": "Churn Propensity",
+            "expr": "churn_propensity"
+          },
+          {
+            "name": "Customer Type",
+            "expr": "customer_type"
+          }
+        ],
+        "measures": [
+          {
+            "name": "Customers",
+            "expr": "COUNT(*)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "daily_kpis",
+      "displayName": "Daily KPIs",
+      "queryLines": [
+        "SELECT o.order_date, o.total_orders, o.gross_amount, o.average_order_value, c.conversion_rate\n",
+        "FROM ecommerce_dev.gold.vw_average_order_value o\n",
+        "JOIN ecommerce_dev.gold.vw_conversion_rate_daily c ON o.order_date = c.calendar_date"
+      ]
+    },
+    {
+      "name": "mart",
+      "displayName": "Executive Summary Mart",
+      "queryLines": [
+        "SELECT * FROM ecommerce_dev.gold.mart_executive_summary"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "executive_overview",
+      "displayName": "Executive Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "page_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## E-Commerce Customer 360 — Executive Overview\n",
+                "\n",
+                "Bronze → Silver (DQ-gated Galaxy Schema) → Gold KPIs | environment: dev\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c_recognized",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "mart",
+                  "fields": [
+                    {
+                      "name": "recognized",
+                      "expression": "MAX(`total_recognized_revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Recognized Revenue",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "recognized",
+                  "displayName": "Recognized Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_orders",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "mart",
+                  "fields": [
+                    {
+                      "name": "orders",
+                      "expression": "MAX(`total_orders`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Total Orders",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "orders",
+                  "displayName": "Total Orders",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_aov",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "mart",
+                  "fields": [
+                    {
+                      "name": "aov",
+                      "expression": "MAX(`avg_order_value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Avg Order Value",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "aov",
+                  "displayName": "Avg Order Value",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_refund",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "mart",
+                  "fields": [
+                    {
+                      "name": "refund_rate",
+                      "expression": "MAX(`refund_rate`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Refund Rate",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "refund_rate",
+                  "displayName": "Refund Rate",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "line_revenue",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "$order_date_levels",
+                      "variable": "order_date_levels"
+                    },
+                    {
+                      "name": "measure(Recognized Revenue)",
+                      "expression": "MEASURE(`Recognized Revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "Recognized Revenue over Time",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "$order_date_levels",
+                  "displayName": "Order Date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(Recognized Revenue)",
+                  "displayName": "Recognized Revenue",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            },
+            "variables": [
+              {
+                "name": "order_date_levels",
+                "multiLevelDate": {
+                  "field": "Order Date",
+                  "levels": [
+                    {
+                      "level": "yearly"
+                    },
+                    {
+                      "level": "monthly",
+                      "default": true
+                    },
+                    {
+                      "level": "weekly"
+                    },
+                    {
+                      "level": "daily"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 8,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "pie_status",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "status",
+                      "expression": "`Order Status`"
+                    },
+                    {
+                      "name": "measure(Orders)",
+                      "expression": "MEASURE(`Orders`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "frame": {
+                "title": "Orders by Status",
+                "showTitle": true
+              },
+              "encodings": {
+                "angle": {
+                  "fieldName": "measure(Orders)",
+                  "displayName": "Orders",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "status",
+                  "displayName": "Order Status",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 5,
+            "width": 4,
+            "height": 8
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "products_churn_payments",
+      "displayName": "Products, Churn & Payments",
+      "layout": [
+        {
+          "widget": {
+            "name": "p2_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Products, Churn & Payments\n",
+                "\n",
+                "Product performance, engagement and payment health from the Gold layer\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_top_products",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "products",
+                  "fields": [
+                    {
+                      "name": "product",
+                      "expression": "`Product`"
+                    },
+                    {
+                      "name": "measure(Gross Revenue)",
+                      "expression": "MEASURE(`Gross Revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Top Products by Gross Revenue",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "measure(Gross Revenue)",
+                  "displayName": "Gross Revenue",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "product",
+                  "displayName": "Product",
+                  "scale": {
+                    "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 10
+                    },
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "measure(Gross Revenue)"
+                      }
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_category_wishlist",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "products",
+                  "fields": [
+                    {
+                      "name": "category",
+                      "expression": "`Category`"
+                    },
+                    {
+                      "name": "measure(Wishlist Adds)",
+                      "expression": "MEASURE(`Wishlist Adds`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Wishlist Adds by Category",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "category",
+                  "displayName": "Category",
+                  "scale": {
+                    "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 10
+                    },
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "measure(Wishlist Adds)"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(Wishlist Adds)",
+                  "displayName": "Wishlist Adds",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_churn",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "churn",
+                  "fields": [
+                    {
+                      "name": "churn",
+                      "expression": "`Churn Propensity`"
+                    },
+                    {
+                      "name": "measure(Customers)",
+                      "expression": "MEASURE(`Customers`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Customers by Churn Propensity",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "churn",
+                  "displayName": "Churn Propensity",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(Customers)",
+                  "displayName": "Customers",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "line_aov",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "daily_kpis",
+                  "fields": [
+                    {
+                      "name": "$order_date_levels2",
+                      "variable": "order_date_levels2"
+                    },
+                    {
+                      "name": "aov",
+                      "expression": "AVG(`average_order_value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "Daily Average Order Value",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "$order_date_levels2",
+                  "displayName": "Order Date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "aov",
+                  "displayName": "Avg Order Value",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            },
+            "variables": [
+              {
+                "name": "order_date_levels2",
+                "multiLevelDate": {
+                  "field": "order_date",
+                  "levels": [
+                    {
+                      "level": "monthly"
+                    },
+                    {
+                      "level": "weekly"
+                    },
+                    {
+                      "level": "daily",
+                      "default": true
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "position": {
+            "x": 4,
+            "y": 10,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "line_conversion",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "daily_kpis",
+                  "fields": [
+                    {
+                      "name": "$order_date_levels3",
+                      "variable": "order_date_levels3"
+                    },
+                    {
+                      "name": "conversion",
+                      "expression": "AVG(`conversion_rate`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "Daily Wishlist Conversion Rate",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "$order_date_levels3",
+                  "displayName": "Order Date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "conversion",
+                  "displayName": "Conversion Rate",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            },
+            "variables": [
+              {
+                "name": "order_date_levels3",
+                "multiLevelDate": {
+                  "field": "order_date",
+                  "levels": [
+                    {
+                      "level": "monthly"
+                    },
+                    {
+                      "level": "weekly"
+                    },
+                    {
+                      "level": "daily",
+                      "default": true
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "position": {
+            "x": 8,
+            "y": 10,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_paymethod",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "method",
+                      "expression": "`Payment Method`"
+                    },
+                    {
+                      "name": "measure(Amount)",
+                      "expression": "MEASURE(`Amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Payment Amount by Method",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "method",
+                  "displayName": "Payment Method",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(Amount)",
+                  "displayName": "Amount",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_refunds",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "status",
+                      "expression": "`Payment Status`"
+                    },
+                    {
+                      "name": "measure(Refunded)",
+                      "expression": "MEASURE(`Refunded`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Refunded Amount by Status",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "status",
+                  "displayName": "Payment Status",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(Refunded)",
+                  "displayName": "Refunded",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 16,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ]
+}

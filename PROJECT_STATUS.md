@@ -9,11 +9,11 @@ Branch mapping (standing rule): `develop`=DEV, `uat`=UAT, `main`=PROD.
 | --- | --- | --- | --- |
 | 1 | Discovery | DONE (2026-12-29) | Sources verified in all 3 envs; 4 patterns confirmed; clickstream = wishlist events (Delta replay); Free Edition matrix compiled |
 | 2 | Foundation | DONE (2026-12-29) | Catalogs `ecommerce_{dev,uat,prod}` x 6 schemas created + checkpoint volumes; repo seeded; environments/*.yml |
-| 3 | Bronze (4 ingestion patterns) | PENDING | Streaming first: availableNow Delta replay w/ checkpoints |
-| 4 | Quality gate + quarantine + reprocessing | PENDING | |
-| 5 | Silver Galaxy Schema | PENDING | dim_customer SCD2, dim_product SCD2, dim_channel (constrained), dim_promotion, dim_date; fact_order, fact_payment, fact_clickstream |
-| 6 | Gold KPIs | PENDING | vw_conversion_rate_daily, vw_cart_abandonment_daily, vw_customer_lifetime_value, vw_average_order_value, vw_customer_churn_propensity, gold_customer_kpi_daily |
-| 7 | Governance + AI analytics | PENDING | UC permissions/tags/ownership, lineage, AI/BI dashboards, Genie where available |
+| 3 | Bronze (4 ingestion patterns) | DONE (2026-12-29) | Streaming first: availableNow Delta replay w/ checkpoints |
+| 4 | Quality gate + quarantine + reprocessing | DONE (2026-12-29) | 15 rulesets; 317,033 evaluated / 297,788 valid / 19,245 quarantined; reprocess lifecycle proven |
+| 5 | Silver Galaxy Schema | DONE (2026-12-29) | 6 dims (2x SCD2) + 5 facts; point-in-time keys; -1 unknown members; idempotent |
+| 6 | Gold KPIs | DONE (2026-12-29) | 6 PS-03 KPI views + 5 Customer-360 views + mart_executive_summary; cross-checks passed |
+| 7 | Governance + AI analytics | DONE (2026-12-29) | tag.* TBLPROPERTIES classification (44 objects), comments, ownership, lineage verified; AI/BI executive dashboard (2 pages, 11 data widgets, all verified). UC SET TAGS silently non-persistent on Free Edition — documented |
 | 8 | GitHub CI/CD | PARTIAL | Offline CI workflow in place (lint/YAML/pytest); deploy workflows are skeletons - full automation blocked pending PAT secrets (no service principals on Free Edition) |
 | 9 | Validation (3 envs) | PENDING | |
 
@@ -138,3 +138,23 @@ DEV executive snapshot: gross 281.97M / recognized 240.09M / 49,683 orders / AOV
 refund_rate 2.41% / wishlist conversion 100% (synthetic data: every wishlist customer orders).
 Validated: recognized_revenue equals independent fact_order computation; mart totals match views;
 cumulative_clv == historical_clv for every customer; mart rebuild idempotent.
+
+---
+
+## Phase 7 — Governance + AI/BI Dashboard (DONE, DEV validated 2026-12-29)
+
+**Notebook:** `notebooks/monitoring/07_governance.py` (repeatable per env via `%run ../bronze/00_config`)
+
+### Governance (44 objects across bronze/silver/gold/quarantine/audit)
+* **Classification:** every object carries `tag.layer`, `tag.environment`, `tag.domain` (orders/payments/engagement/shipments/catalog/customers/promotions/vendors/reference/quality/operations) and `tag.pii='true'` on the 8 customer-data tables/views — applied as **TBLPROPERTIES** and verified per object via `SHOW TBLPROPERTIES`.
+* **Documented Free Edition limitation:** Unity Catalog `ALTER ... SET TAGS` parses and returns success but tags do NOT persist (verified via REST `GET /api/2.1/unity-catalog/tables/{name}` → `tags: []`, on both serverless Spark and the SQL warehouse). Classification therefore uses `tag.*` TBLPROPERTIES, which persist and are queryable. Upgrade path to native UC tags is a one-command re-apply when the workspace supports them.
+* **Comments:** descriptive comments on all Silver dims/facts and Gold views + mart (SCD types, grains, documented constraints per object).
+* **Ownership:** single owner (prexa.patel@kenexai.com) across all layer schemas, verified via `information_schema.tables.table_owner`.
+* **Lineage:** `system.access.table_lineage` fully captures the bronze→silver→gold chain (e.g. dim_customer ← bronze_master_customers ∪ bronze_api_customers; bad_records ← all 15 bronze sources; 125 gold edges).
+
+### AI/BI Executive Dashboard
+`resources/dashboards/E-Commerce Customer 360 Executive Dashboard.lvdash.json` (git-tracked):
+* **Page 1 — Executive Overview:** counters Recognized Revenue ($240.09M) / Total Orders (49,683) / AOV ($5,675) / Refund Rate (2.41%) from mart_executive_summary; drillable Recognized Revenue over Time (monthly default); Orders by Status donut.
+* **Page 2 — Products, Churn & Payments:** Top-10 products by gross revenue (horizontal bar), wishlist adds by category, churn-propensity distribution (2,675/1,953/270/86 at 0.1/0.3/0.6/0.9), daily AOV trend, daily wishlist conversion trend, payment amount by method, refunded amount by status.
+* **Datasets:** 4 local metric views over Gold views (sales/products/payments/churn) + 2 SQL datasets (daily KPIs, mart) — 6 datasets, 11 data widgets; every widget query verified SUCCESS with expected values on the workspace SQL warehouse.
+* Note: dashboard refund counter uses mart (49,683 known-customer orders); payment-status chart uses gold_payment_analytics (48,025 transactions incl. unknown-customer orders) — scopes intentionally differ, matching Phase 6 definitions.
