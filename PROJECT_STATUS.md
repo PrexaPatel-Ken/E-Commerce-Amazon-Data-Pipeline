@@ -15,7 +15,7 @@ Branch mapping (standing rule): `develop`=DEV, `uat`=UAT, `main`=PROD.
 | 6 | Gold KPIs | DONE (2026-12-29) | 6 PS-03 KPI views + 5 Customer-360 views + mart_executive_summary; cross-checks passed |
 | 7 | Governance + AI analytics | DONE (2026-12-29) | tag.* TBLPROPERTIES classification (44 objects), comments, ownership, lineage verified; AI/BI executive dashboard (2 pages, 11 data widgets, all verified). UC SET TAGS silently non-persistent on Free Edition — documented |
 | 8 | GitHub CI/CD | DONE (2026-12-29) | CI offline quality gate + real unit tests; deploy workflows wired (repo sync + run-now + poll); DEV full-refresh job; PAT-secret one-time setup documented (.github/DEPLOYMENT.md) — workflows skip gracefully until secrets/vars are set |
-| 9 | Validation (3 envs) | IN PROGRESS | DEV full-run validation DONE (7/7 tasks SUCCESS, incl. repeatable governance); UAT/PROD promotion pending uat branch creation on GitHub |
+| 9 | Validation (3 envs) | DONE (2026-12-30) | DEV 7/7 (run 189741889908781), UAT 7/7 (run 927477128284633), PROD 7/7 (run 669777530480296) — all job-triggered end-to-end; two fresh-environment bugs found and fixed (lazy `spark.table` existence check; master-table ingestion missing from notebook 02) |
 
 ## Key decisions (user-approved)
 1. New dedicated repo `E-Commerce-Amazon-Data-Pipeline` (validated code migrated from `E-Commerce-Amazon` as the starting point).
@@ -196,20 +196,56 @@ job run triggered end-to-end as the Phase 8 acceptance run — see Phase 9.
 
 ---
 
-## Phase 9 — Validation & Promotion (DEV DONE 2026-12-29; UAT/PROD PENDING)
+## Phase 9 — Validation & Promotion (ALL 3 ENVS COMPLETE 2026-12-30)
 
-**DEV full-run validation — COMPLETE.** `ecommerce-dev-full-refresh` job run 189741889908781:
-all 7 tasks SUCCESS (Bronze streaming → CDC/API/batch → DQ gate → Silver dimensions → Silver facts →
-Gold analytics → Governance), executing the committed repo code end-to-end through the job the
-deploy workflows trigger. Governance task re-applied and re-verified classification on all objects
-(hard asserts on tag.layer/tag.environment/tag.domain/tag.pii via SHOW TBLPROPERTIES) — spot-checked
-independently (dim_customer, mart_executive_summary).
+**DEV full-run validation — COMPLETE.** `ecommerce-dev-full-refresh` job (id 1021809656962940) run
+189741889908781: all 7 tasks SUCCESS (Bronze streaming → CDC/API/batch → DQ gate → Silver
+dimensions → Silver facts → Gold analytics → Governance), executing the committed repo code
+end-to-end through the job the deploy workflows trigger. Governance task re-applied and re-verified
+classification on all objects (hard asserts via SHOW TBLPROPERTIES).
 Fix applied during acceptance: 07_governance was restructured into proper notebook cells
 (`%run` in its own run-language cell, matching notebooks 01–06) — a single-cell file with `%run`
 mid-cell silently fails with `CFG not defined` in job context.
 
-**UAT/PROD promotion — PENDING user action:** create the `uat` branch from `main` on GitHub
-(branch dropdown → New branch), then: sync Git folder to uat, merge develop → uat, run the pipeline
-with `environment=uat` against ecommerce_uat (Phase 9 promotion; same job pattern with UAT_JOB_ID),
-and similarly main → PROD. The Deploy UAT / Deploy PROD workflows are already wired for this
-(see `.github/DEPLOYMENT.md`).
+**Two fresh-environment bugs found by UAT and fixed (both latent in DEV because DEV tables
+pre-existed from interactive runs):**
+1. `_table_exists()` used lazy `spark.table()` in try/except — on Spark Connect (serverless)
+   it never raises for a missing table, so the check always returned True and the first run in a
+   fresh catalog failed at the before-count with TABLE_OR_VIEW_NOT_FOUND. Replaced with eager
+   `spark.catalog.tableExists` (commit ad7aaa1).
+2. `bronze_master_{customers,products,shipments}` were created ad-hoc in DEV Phase 4 but never
+   by a committed notebook — the DQ gate FK rules (and Silver dims/facts) require them. Added
+   as three `master`-pattern entries to BRONZE_SOURCES in notebook 02 (commit dfd8341).
+
+**UAT promotion — COMPLETE.** Branch `uat` created on GitHub and fast-forwarded
+develop → uat (promotion = fast-forward). `ecommerce-uat-full-refresh` job (id 174039516323654)
+run 927477128284633 (after 2 diagnostic/fix iterations): **7/7 tasks SUCCESS** (~10.5 min).
+Validation vs 2.5x-DEV expectations — all exact:
+* Bronze 15/15 tables exact: stream orders 255,000 / transactions 127,500 / clickstream 127,500 /
+  CDC 65,065 / API 2,600+13,000 / batch 25,500+25,500+5,100+2,550+510 / masters 12,750+2,550+127,500.
+* DQ: 792,625 evaluated / 744,356 valid (93.9% — same ratio as DEV) / 48,269 quarantined (PENDING).
+* Silver: fact_order 124,570, fact_order_item 235,255, fact_payment 120,023, fact_clickstream
+  120,076, fact_shipment 48,631, dim_customer 12,464, dim_product 2,481, dim_vendor 475,
+  dim_promotion 6,446, dim_date 1,461.
+* Gold: mart_executive_summary gross 703.72M / recognized 599.71M / 124,177 orders / AOV 5,667.05 /
+  refund_rate 2.36% / 12,463 customers / quarantine_pending 48,269.
+* Governance: tag.environment=uat + tag.layer/domain/PII verified (dim_customer customers/PII,
+  mart operations, bronze_master_customers bronze/PII).
+
+**PROD promotion — COMPLETE.** main fast-forwarded develop → main (1e6d35a → dfd8341).
+`ecommerce-prod-full-refresh` job (id 407134960987071) run 669777530480296: **7/7 tasks SUCCESS**
+(~9.5 min at 10x volume). Validation — all exact vs 10x-DEV expectations:
+* Bronze 15/15 exact: stream orders 1,020,000 / transactions 510,000 / clickstream 510,000 /
+  CDC 260,067 / API 10,400+52,000 / batch 102,000+102,000+20,400+10,200+2,040 /
+  masters 51,000+10,200+510,000.
+* DQ: 3,170,307 evaluated / 2,977,556 valid (93.9%) / 192,751 quarantined (PENDING).
+* Silver: fact_order 498,304, fact_order_item 941,139, fact_payment 480,088, fact_clickstream
+  480,185, fact_shipment 194,720, dim_customer 49,871, dim_product 9,908, dim_vendor 1,884,
+  dim_promotion 25,906, dim_date 1,461.
+* Gold: mart_executive_summary gross 2.82B / recognized 2.40B / 497,002 orders / AOV 5,675.74 /
+  refund_rate 2.39% / 49,870 customers / quarantine_pending 192,751.
+* Governance: tag.environment=prod + layer/domain/PII verified.
+
+**Branch state at close:** develop == uat == main == dfd8341. Job ids for GitHub deploy vars
+(optional, per .github/DEPLOYMENT.md): DEV_JOB_ID=1021809656962940,
+UAT_JOB_ID=174039516323654, PROD_JOB_ID=407134960987071.
