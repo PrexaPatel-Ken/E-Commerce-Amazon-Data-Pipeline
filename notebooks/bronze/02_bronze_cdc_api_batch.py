@@ -40,6 +40,12 @@ STARTED = datetime.datetime.now(datetime.UTC)
 
 BRONZE_SOURCES = [
     # (source table, bronze table, business-id column, source system)
+    # master snapshots (SCD source-of-truth pools; DQ gate dedupes later copies —
+    # the ~2% duplicate injections land here by design and are quarantined by the
+    # duplicate_business_key rule, never silently entering Silver)
+    ("source_customers",           "bronze_master_customers",      "customer_id", "master"),
+    ("source_products",            "bronze_master_products",       "product_id",  "master"),
+    ("source_shipments",           "bronze_master_shipments",      "shipment_id", "master"),
     ("source_shipment_cdc_events", "bronze_cdc_shipments",        "change_id",   "cdc"),
     ("source_products_api",        "bronze_api_products",         "product_id",  "api"),
     ("source_customers_api",       "bronze_api_customers",        "customer_id", "api"),
